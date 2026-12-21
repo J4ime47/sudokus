@@ -19,15 +19,15 @@ int main(){
 
     //Inicializamos el sudoku (Uso uno de ejemplo de internet)
   int pregunta[9][9] = {
-    {0,0,0,0,5,0,3,0,0},
-    {7,0,0,2,4,0,0,0,0},
-    {0,0,0,0,3,0,6,0,2},
-    {5,0,2,3,9,0,0,6,0},
-    {0,3,6,8,7,0,5,0,0},
-    {0,0,0,0,6,0,7,0,4},
-    {0,0,7,4,0,0,0,5,3},
-    {0,0,8,0,0,5,4,1,6},
-    {2,0,0,0,0,0,8,0,7}
+    {0,0,2,0,0,0,6,0,0},
+    {0,4,0,0,0,5,0,1,0},
+    {3,7,0,0,0,0,0,0,8},
+    {0,9,0,0,0,4,0,0,0},
+    {0,0,0,5,2,0,0,0,9},
+    {0,0,0,1,0,7,0,4,0},
+    {8,0,0,0,0,0,0,0,3},
+    {0,5,0,7,0,0,0,9,0},
+    {0,0,6,0,0,0,2,0,0}
 };
 
     //Copiamos la matriz de la pregunta en el sudoku
@@ -41,7 +41,7 @@ int main(){
 
     //Inicializamos el sistema
     systema.beta_initial=0.01;
-    systema.termalization_steps=20;
+    systema.termalization_steps=1000;
     systema.beta_step=0.01;
 
 
@@ -56,7 +56,7 @@ int main(){
     // Inicializamos el candidato (como nos de la gana)
     copy_sudoku(systema.sudoku,&candidate);
     systema.energy=energy(systema.sudoku);
-    printf("\nEnergia inicial: %d, GL=%i, SEMILLA=%ld\n", systema.energy,num_unfixed,timeo);
+    printf("\nEnergia inicial: %d, PISTAS=%i, SEMILLA=%ld\n", systema.energy,81-num_unfixed,timeo);
     wait();
     //Contador de iteraciones exactas
     resets=0;
@@ -91,7 +91,7 @@ int main(){
         }
 
         //Si se queda atascado en un minimo local, comenzamos del principio
-        if(repetidos >= 15){
+        if(repetidos == 15){
             //initialize_sudoku(&systema.sudoku);
             //copy_sudoku(systema.sudoku,&candidate);
             systema.energy=energy(systema.sudoku);
