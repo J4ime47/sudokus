@@ -72,9 +72,9 @@ At each Monte Carlo step:
 2. Select two unfixed cells within that subgrid and swap their values.
 3. Calculate the energy difference between the candidate and current configurations:
 
-   $$
-   \Delta E=E(C_{\text{candidate}})-E(C_{\text{current}}).
-   $$
+$
+\Delta E=E(C_{\text{candidate}})-E(C_{\text{current}}).
+$
 
 This swap preserves both the clues and the validity of the subgrids. Furthermore, only the energy contributions of the affected rows and columns can change, allowing $\Delta E$ to be calculated incrementally.
 
