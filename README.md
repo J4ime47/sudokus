@@ -1,143 +1,146 @@
-# Resolución de sudokus mediante Simulated Annealing
+# Solving Sudoku Using Simulated Annealing
 
-Proyecto de física computacional desarrollado en C por Jaime Jiménez Pérez. El objetivo es resolver sudokus mediante **Simulated Annealing (SA)**, una técnica de optimización estocástica inspirada en la física estadística.
+A computational physics project developed in C by Jaime Jiménez Pérez. The goal is to solve Sudoku puzzles using **Simulated Annealing (SA)**, a stochastic optimisation technique inspired by statistical physics.
 
-La idea consiste en transformar un problema de lógica en uno de minimización de energía, de manera que la configuración de mínima energía corresponda a un sudoku resuelto.
+The idea is to turn a logic puzzle into an energy minimisation problem, so that a minimum-energy configuration corresponds to a solved Sudoku puzzle.
 
-[Presentación del proyecto (PDF)](slides/sudokus_slides_spanish.pdf)
+## Project presentations
 
-## 1. El sudoku como problema de optimización
+- [English presentation (PDF)](slides/sudokus_slides_english.pdf)
+- [Spanish presentation (PDF)](slides/sudokus_slides_spanish.pdf)
 
-Un sudoku es una cuadrícula de $9\times9$ formada por números del 1 al 9. Partiendo de unas pistas prefijadas, se deben completar las casillas vacías sin repetir ningún número en cada fila, columna ni subcuadrícula de $3\times3$.
+## 1. Sudoku as an optimisation problem
 
-### Espacio de configuraciones
+A Sudoku is a $9\times9$ grid filled with digits from 1 to 9. Given a set of fixed clues, the empty cells must be filled without repeating any digit in a row, column or $3\times3$ subgrid.
 
-Sin imponer ninguna restricción, existen $9^{81}\approx 2\times10^{77}$ configuraciones posibles de una cuadrícula completa. Sin embargo, podemos reducir considerablemente este espacio si mantenemos fijas las pistas y exigimos que todas las subcuadrículas sean válidas desde el principio.
+### Configuration space
 
-Si $n_b$ es el número de casillas no prefijadas de la subcuadrícula $b$, el espacio de configuraciones considerado por el algoritmo contiene
+Without any constraints, there are $9^{81}\approx 2\times10^{77}$ possible configurations of a complete grid. However, we can greatly reduce this space by keeping the clues fixed and requiring every subgrid to be valid from the outset.
+
+If $n_b$ is the number of unfixed cells in subgrid $b$, the configuration space considered by the algorithm contains
 
 $$
 |\Omega|=\prod_{b=1}^{9}n_b!
 $$
 
-configuraciones, suponiendo que las pistas de cada subcuadrícula son válidas. De esta forma, solo queda por satisfacer la condición de no repetición en filas y columnas.
+configurations, assuming that the clues in each subgrid are valid. This leaves only the requirement that no digits repeat within rows or columns.
 
-### Configuración inicial
+### Initial configuration
 
-Para construir la configuración inicial, se rellenan las casillas vacías de cada subcuadrícula con los números que faltan, en orden creciente. Así, todas las subcuadrículas contienen exactamente una vez cada número del 1 al 9, y las pistas originales permanecen inalteradas.
+To construct the initial configuration, we fill the empty cells of each subgrid with the missing digits in ascending order. Each subgrid therefore contains every digit from 1 to 9 exactly once, and the original clues remain unchanged.
 
-### Función de energía
+### Energy function
 
-Definimos la energía de una configuración $C_\alpha$ como la suma del número de repeticiones en todas sus filas y columnas:
+We define the energy of a configuration $C_\alpha$ as the total number of repeated entries across its rows and columns:
 
 $$
 E(C_\alpha)=\sum_{i=1}^{9}\left[E_r(i)+E_c(i)\right],
 $$
 
-donde $E_r(i)$ y $E_c(i)$ representan el número de apariciones excedentes de los números en la fila $i$ y en la columna $i$, respectivamente. Por ejemplo, si un número aparece tres veces en una fila, aporta dos unidades de energía.
+where $E_r(i)$ and $E_c(i)$ count the excess occurrences of digits in row $i$ and column $i$, respectively. For example, a digit appearing three times in a row contributes two units of energy.
 
-No es necesario incluir un término para las subcuadrículas, ya que el algoritmo garantiza que sean válidas durante toda la simulación.
+There is no need to include a term for the subgrids, since the algorithm ensures that they remain valid throughout the simulation.
 
-Por construcción, $E\geq 0$ y una configuración con $E=0$ es una solución del sudoku.
+By construction, $E\geq 0$, and any configuration with $E=0$ is a solution to the Sudoku puzzle.
 
-## 2. Fundamento físico del Simulated Annealing
+## 2. Physical basis of Simulated Annealing
 
-En física estadística, la probabilidad de encontrar un sistema en una configuración $C_\alpha$ de energía $E(C_\alpha)$, a una temperatura $T$, viene dada por la distribución de Boltzmann:
+In statistical physics, the probability of finding a system in a configuration $C_\alpha$ with energy $E(C_\alpha)$ at temperature $T$ follows the Boltzmann distribution:
 
 $$
 P(C_\alpha)=\frac{e^{-\beta E(C_\alpha)}}{Z},
 \qquad \beta=\frac{1}{k_B T},
 $$
 
-donde $k_B$ es la constante de Boltzmann y $Z$ es la función de partición, que normaliza la distribución:
+where $k_B$ is the Boltzmann constant and $Z$ is the partition function, which normalises the distribution:
 
 $$
 Z=\sum_{C\in\Omega}e^{-\beta E(C)}.
 $$
 
-Al disminuir la temperatura (aumentar $\beta$), las configuraciones de menor energía se vuelven cada vez más probables. No necesitamos calcular explícitamente $Z$ para el algoritmo de Metropolis, ya que se cancela al considerar el cociente de probabilidades entre configuraciones.
+As the temperature decreases (and $\beta$ increases), lower-energy configurations become increasingly probable. The Metropolis algorithm does not require us to calculate $Z$ explicitly, since it cancels out in the ratio of probabilities between configurations.
 
-A diferencia de una búsqueda que acepta únicamente mejoras, el Simulated Annealing permite aceptar temporalmente configuraciones de mayor energía. Esto facilita escapar de los mínimos locales y continuar explorando el espacio de configuraciones.
+Unlike a search that accepts only improvements, Simulated Annealing can temporarily accept higher-energy configurations. This helps the algorithm escape local minima and continue exploring the configuration space.
 
-## 3. Implementación del algoritmo
+## 3. Algorithm implementation
 
-### Cambios tentativos
+### Trial moves
 
-En cada paso de Monte Carlo:
+At each Monte Carlo step:
 
-1. Se elige aleatoriamente una subcuadrícula de $3\times3$.
-2. Se seleccionan dos casillas no prefijadas de dicha subcuadrícula y se intercambian sus valores.
-3. Se calcula la variación de energía entre la configuración candidata y la actual:
+1. Randomly select a $3\times3$ subgrid.
+2. Select two unfixed cells within that subgrid and swap their values.
+3. Calculate the energy difference between the candidate and current configurations:
 
    $$
-   \Delta E=E(C_{\text{candidata}})-E(C_{\text{actual}}).
+   \Delta E=E(C_{\text{candidate}})-E(C_{\text{current}}).
    $$
 
-Este intercambio conserva tanto las pistas como la validez de las subcuadrículas. Además, únicamente pueden cambiar las contribuciones a la energía de las filas y columnas afectadas, lo que permite calcular $\Delta E$ de forma incremental.
+This swap preserves both the clues and the validity of the subgrids. Furthermore, only the energy contributions of the affected rows and columns can change, allowing $\Delta E$ to be calculated incrementally.
 
-### Criterio de aceptación de Metropolis
+### Metropolis acceptance criterion
 
-El cambio tentativo se acepta con probabilidad
+A trial move is accepted with probability
 
 $$
-P_{\text{aceptación}}=\min(1,e^{-\beta\Delta E}).
+P_{\text{acceptance}}=\min(1,e^{-\beta\Delta E}).
 $$
 
-- Si $\Delta E\leq 0$, el cambio se acepta siempre.
-- Si $\Delta E>0$, el cambio se acepta con probabilidad $e^{-\beta\Delta E}$.
+- If $\Delta E\leq 0$, the move is always accepted.
+- If $\Delta E>0$, the move is accepted with probability $e^{-\beta\Delta E}$.
 
-A temperaturas altas se aceptan más cambios que aumentan la energía, favoreciendo la exploración. A medida que se enfría el sistema, estos cambios se vuelven menos probables y predomina la búsqueda de configuraciones de baja energía.
+At high temperatures, more energy-increasing moves are accepted, encouraging exploration. As the system cools, these moves become less probable and the search increasingly favours low-energy configurations.
 
-### Proceso de enfriamiento
+### Cooling schedule
 
-1. Partimos de una temperatura alta (un valor pequeño de $\beta$).
-2. Realizamos un conjunto de pasos de Monte Carlo a temperatura constante para favorecer la termalización del sistema.
-3. Reducimos la temperatura incrementando $\beta$.
-4. Repetimos el proceso hasta alcanzar energía nula.
+1. Start at a high temperature (a small value of $\beta$).
+2. Perform a number of Monte Carlo steps at constant temperature to allow the system to thermalise.
+3. Reduce the temperature by increasing $\beta$.
+4. Repeat the process until the energy reaches zero.
 
-La implementación actual parte de $\beta=0.01$, realiza bloques de 1.000 pasos y aumenta $\beta$ en 0.01 tras cada bloque. Si la energía permanece inalterada durante 15 bloques consecutivos, se reinicia el parámetro de enfriamiento a una temperatura alta para intentar escapar del estancamiento, conservando el tablero actual.
+The current implementation starts with $\beta=0.01$, performs blocks of 1,000 steps and increases $\beta$ by 0.01 after each block. If the energy remains unchanged for 15 consecutive blocks, the cooling parameter is reset to a high-temperature value to try to escape stagnation, while retaining the current grid.
 
-## 4. Resultados
+## 4. Results
 
-En la presentación se comparan tres sudokus de distinta dificultad (fácil, medio y extremo) mediante la evolución de la energía y del porcentaje de cambios tentativos aceptados.
+The presentation compares three Sudoku puzzles of differing difficulty (easy, medium and extreme) by tracking their energy and the percentage of accepted trial moves.
 
-### Evolución de la energía
+### Energy evolution
 
-![Evolución de la energía para tres niveles de dificultad](plots/energia_final.png)
+![Energy evolution for three difficulty levels](plots/energy_final_english.png)
 
-En los ejemplos representados, los sudokus fácil y medio alcanzan energía nula en unos 50.000 pasos de Monte Carlo. El sudoku extremo presenta un estancamiento cercano a energía 2, seguido de un aumento de energía que permite retomar la búsqueda hasta alcanzar la solución, en unos 125.000 pasos.
+In the examples shown, the easy and medium puzzles reach zero energy after approximately 50,000 Monte Carlo steps. The extreme puzzle stagnates near an energy of 2 before an increase in energy allows the search to resume and reach a solution after approximately 125,000 steps.
 
-### Evolución de la aceptación
+### Acceptance rate evolution
 
-![Porcentaje de cambios aceptados para tres niveles de dificultad](plots/aceptancia_final.png)
+![Percentage of accepted trial moves for three difficulty levels](plots/acceptance_final_english.png)
 
-La tasa de aceptación disminuye generalmente durante el enfriamiento. En el caso extremo se observa un aumento de la aceptación coincidiendo con el aumento de energía, antes de continuar hacia la solución.
+The acceptance rate generally decreases during cooling. In the extreme case, an increase in acceptance coincides with the rise in energy, before the search continues towards the solution.
 
-Estos resultados corresponden a las ejecuciones mostradas en la presentación; el número de pasos necesarios depende del sudoku, de la semilla aleatoria y de los parámetros del algoritmo.
+These results correspond to the individual runs shown in the presentation. The number of steps required depends on the puzzle, the random seed and the algorithm parameters.
 
-## 5. Conclusiones
+## 5. Conclusions
 
-- Es necesario conocer bien el problema para diseñar una función de energía adecuada.
-- La resolución no requiere entrenar un modelo con ejemplos de sudokus resueltos.
-- Mantener las subcuadrículas válidas desde la inicialización reduce considerablemente el espacio de búsqueda.
-- El método puede quedarse atrapado en mínimos locales si el enfriamiento es demasiado rápido o no se realizan suficientes pasos de termalización. No garantiza una solución en un número finito de pasos.
+- A good understanding of the problem is essential for designing a suitable energy function.
+- Solving the puzzle does not require training a model on examples of solved Sudoku puzzles.
+- Ensuring that all subgrids are valid from the initial configuration greatly reduces the search space.
+- The method can become trapped in local minima if cooling is too fast or there are insufficient thermalisation steps. It does not guarantee a solution within a finite number of steps.
 
-## 6. Trabajo futuro (2027): redes neuronales convolucionales
+## 6. Future work (2027): convolutional neural networks
 
-Para el próximo año, mi objetivo es integrar **redes neuronales convolucionales (CNN)** y técnicas de visión por computador con el algoritmo de resolución ya desarrollado.
+Next year, my goal is to integrate **convolutional neural networks (CNNs)** and computer vision techniques with the existing solver.
 
-La idea es que el usuario pueda enviar una captura de pantalla de un sudoku sin resolver y obtener automáticamente el sudoku resuelto. Para ello, el sistema deberá:
+The idea is to allow a user to submit a screenshot of an unsolved Sudoku and automatically receive the completed puzzle. The system will need to:
 
-1. Detectar la cuadrícula del sudoku en la imagen y separar sus 81 casillas.
-2. Utilizar una red neuronal convolucional para reconocer los dígitos prefijados y distinguir las casillas vacías.
-3. Transformar la información extraída en una matriz de $9\times9$ que pueda recibir el algoritmo de Simulated Annealing.
-4. Resolver el sudoku y devolver el tablero con todos los números completados.
+1. Detect the Sudoku grid in the image and separate its 81 cells.
+2. Use a convolutional neural network to recognise the given digits and distinguish empty cells.
+3. Convert the extracted information into a $9\times9$ matrix that the Simulated Annealing algorithm can process.
+4. Solve the puzzle and return the completed grid.
 
-De esta manera, se combinará el reconocimiento de imágenes mediante aprendizaje profundo con la optimización estocástica basada en física estadística, sin necesidad de introducir manualmente los números del sudoku.
+This will combine deep learning for image recognition with stochastic optimisation based on statistical physics, removing the need to enter the Sudoku digits manually.
 
-Esta funcionalidad es una ampliación prevista para 2027 y todavía no está implementada.
+This feature is planned for 2027 and has not yet been implemented.
 
-## Bibliografía y agradecimientos
+## Bibliography and acknowledgements
 
-- Alfonso Tarancón, *Física Computacional* (2026), tema de Simulated Annealing, sección 13.2.1.
-- Agradecimientos a Marco Fernández da Silva y Alberto Aleta Casas.
+- Alfonso Tarancón, *Física Computacional* (Computational Physics, 2026), Simulated Annealing chapter, Section 13.2.1.
+- Special thanks to Marco Fernández da Silva and Alberto Aleta Casas.
